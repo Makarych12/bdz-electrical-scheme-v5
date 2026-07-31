@@ -846,7 +846,9 @@ const el = {
   zoomIn: document.getElementById("zoom-in"),
   zoomOut: document.getElementById("zoom-out"),
   zoomFit: document.getElementById("zoom-fit"),
-  zoomLabel: document.getElementById("zoom-label")
+  zoomLabel: document.getElementById("zoom-label"),
+  progressFill: document.getElementById("step-progress-fill"),
+  progressText: document.getElementById("step-progress-text")
 };
 
 function esc(value) {
@@ -1020,6 +1022,20 @@ function updateText() {
   el.count.textContent = `${state.step} / ${section.steps.length}`;
   el.range.max = String(section.steps.length);
   el.range.value = String(state.step);
+  
+  // Обновяване на прогрес бара
+  if (el.progressFill && el.progressText) {
+    const progressPercent = section.steps.length > 0 ? (state.step / section.steps.length) * 100 : 0;
+    el.progressFill.style.width = `${progressPercent}%`;
+    el.progressText.textContent = `${state.step} / ${section.steps.length}`;
+  }
+  
+  // Актуализиране на състоянието на бутоните за навигация
+  const previousBtn = document.getElementById("previous");
+  const nextBtn = document.getElementById("next");
+  if (previousBtn) previousBtn.disabled = state.step === 0;
+  if (nextBtn) nextBtn.disabled = state.step >= section.steps.length;
+  
   if (el.previous) el.previous.disabled = state.step === 0;
   if (el.next) el.next.disabled = state.step >= section.steps.length;
   if (el.stepMeta) {
@@ -1559,15 +1575,18 @@ window.addEventListener("message", (event) => {
 window.addEventListener("focus", () => syncThemeFromStorage());
 el.select.addEventListener("change", () => setSection(el.select.value));
 el.range.addEventListener("input", () => setStep(el.range.value));
-el.previous?.addEventListener("click", () => {
-  stop();
-  setStep(state.step - 1);
-});
+
+// Старите бутони previous/next вече не се използват директно,
+// защото са преместени в .nav-buttons
+// el.previous?.addEventListener("click", () => {
+//   stop();
+//   setStep(state.step - 1);
+// });
 el.play.addEventListener("click", play);
-el.next?.addEventListener("click", () => {
-  stop();
-  setStep(state.step + 1);
-});
+// el.next?.addEventListener("click", () => {
+//   stop();
+//   setStep(state.step + 1);
+// });
 el.reset.addEventListener("click", () => {
   stop();
   state.viewLocked = false;
@@ -1596,6 +1615,24 @@ el.zoomFit.addEventListener("click", () => {
   state.panY = 0;
   if (!fitMobile(true)) render();
 });
+
+// Обработчик за бутона "Предишен шаг" в новата навигация
+const previousBtn = document.getElementById("previous");
+if (previousBtn) {
+  previousBtn.addEventListener("click", () => {
+    stop();
+    setStep(state.step - 1);
+  });
+}
+
+// Обработчик за бутона "Следващ шаг" в новата навигация
+const nextBtn = document.getElementById("next");
+if (nextBtn) {
+  nextBtn.addEventListener("click", () => {
+    stop();
+    setStep(state.step + 1);
+  });
+}
 
 window.addEventListener("resize", () => {
   if (state.step === 0) {

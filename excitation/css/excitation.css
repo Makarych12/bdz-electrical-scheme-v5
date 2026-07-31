@@ -130,6 +130,92 @@ h1 {
   display: none;
 }
 
+/* Прогрес на текущия шаг */
+.step-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-soft) 92%, transparent);
+}
+
+.step-progress__bar {
+  flex: 1;
+  height: 6px;
+  background: var(--panel-2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.step-progress__fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width 0.2s ease;
+}
+
+.step-progress__text {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  min-width: 50px;
+  text-align: right;
+}
+
+/* Вертикални бутони за мащабиране */
+.zoom-tools--vertical {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 6px;
+  z-index: 10;
+}
+
+.zoom-tools--vertical .btn.icon {
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+
+/* Навигационни бутони под описанието */
+.nav-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.nav-buttons .btn.primary {
+  min-height: 40px;
+  font-size: 13px;
+}
+
+/* Скриване на контролите на мобилни устройства */
+.controls--hidden-mobile {
+  display: none;
+}
+
+@media (min-width: 901px) {
+  .controls--hidden-mobile {
+    display: flex;
+  }
+  
+  .nav-buttons {
+    display: none;
+  }
+  
+  .step-progress {
+    display: none;
+  }
+}
+
 .scheme-tabs button,
 .view-tabs button,
 .btn,
@@ -168,8 +254,63 @@ select {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px;
+  gap: 0;
+  padding: 0;
+}
+
+/* Албумна ориентация - разделяне на две колони */
+@media (min-width: 901px) and (orientation: landscape), (min-width: 1024px) {
+  .layout {
+    grid-template-columns: 65% 35%;
+    gap: 12px;
+    padding: 12px;
+  }
+  
+  .workbench {
+    grid-template-rows: minmax(0, 1fr);
+    padding: 0;
+  }
+  
+  .schematic-shell {
+    height: calc(100vh - 140px);
+    min-height: auto;
+  }
+  
+  /* Дясна панел с прогрес, описание и навигация */
+  .details-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    box-shadow: var(--shadow);
+    overflow: auto;
+  }
+  
+  .step-progress {
+    display: flex !important;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  
+  .step-card {
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    background: var(--panel-2);
+    padding: 10px 12px;
+  }
+  
+  .nav-buttons {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  
+  .controls--hidden-mobile {
+    display: none !important;
+  }
 }
 
 .layout.show-details {
@@ -203,7 +344,7 @@ select {
 
 .workbench {
   display: grid;
-  grid-template-rows: auto auto minmax(420px, 1fr);
+  grid-template-rows: minmax(420px, 1fr) auto auto auto;
   gap: 10px;
   padding: 12px;
 }
@@ -404,6 +545,11 @@ input[type="range"] {
   color: var(--muted);
   text-align: center;
   font-size: 12px;
+}
+
+/* Скриване на оригиналните zoom tools когато се използва вертикалната версия */
+.zoom-tools:not(.zoom-tools--vertical) {
+  display: none;
 }
 
 .details {
@@ -784,7 +930,7 @@ input[type="range"] {
   }
 
   .workbench {
-    grid-template-rows: auto auto minmax(55dvh, 1fr);
+    grid-template-rows: minmax(55dvh, 1fr) auto auto auto;
     padding: 8px;
   }
 
@@ -889,7 +1035,7 @@ input[type="range"] {
   }
 
   .workbench {
-    grid-template-rows: auto auto minmax(310px, 1fr);
+    grid-template-rows: minmax(310px, 1fr) auto auto auto;
     gap: 6px;
     padding: 7px;
   }
@@ -910,5 +1056,14 @@ input[type="range"] {
   .schematic-shell,
   #schematic {
     min-height: 310px;
+  }
+  
+  /* В режим ландшафт на мобилни устройства */
+  .nav-buttons {
+    display: grid;
+  }
+  
+  .controls--hidden-mobile {
+    display: none;
   }
 }

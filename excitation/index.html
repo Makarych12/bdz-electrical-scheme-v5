@@ -32,15 +32,41 @@
     <nav class="view-tabs" id="view-tabs" aria-label="Меню">
       <button class="active" type="button" data-view="scheme">Схема</button>
       <button type="button" data-view="description">Описание</button>
-      <button type="button" data-view="components">Елементи</button>
+      <button type="button" data-view="components">Клеммы</button>
     </nav>
+
+    <!-- Прогрес на текущия шаг -->
+    <div class="step-progress" id="step-progress-container">
+      <div class="step-progress__bar">
+        <div class="step-progress__fill" id="step-progress-fill"></div>
+      </div>
+      <span class="step-progress__text" id="step-progress-text">0 / 0</span>
+    </div>
 
     <main class="layout">
       <section class="workbench" aria-label="Схема и анимация">
-        <div class="controls">
-          <button class="btn icon" id="previous" type="button" aria-label="Предишна стъпка">←</button>
+        <div class="schematic-shell">
+          <svg id="schematic" viewBox="0 0 1440 760" role="img" aria-label="Схема на избрания раздел"></svg>
+          <div class="zoom-tools zoom-tools--vertical" id="zoom-tools-vertical">
+            <button class="btn icon" id="zoom-in" type="button" aria-label="Увеличи">+</button>
+            <button class="btn icon" id="zoom-fit" type="button" aria-label="Нулирай мащаба">□</button>
+            <button class="btn icon" id="zoom-out" type="button" aria-label="Намали">−</button>
+          </div>
+        </div>
+
+        <article class="step-card" id="step-card">
+          <div class="step-card__meta" id="step-meta">Готово за проследяване</div>
+          <h2>Начално състояние</h2>
+          <p>Изберете стъпка или пуснете анимацията.</p>
+        </article>
+
+        <div class="nav-buttons">
+          <button class="btn primary" id="previous" type="button">Предишен шаг</button>
+          <button class="btn primary" id="next" type="button">Следващ шаг</button>
+        </div>
+
+        <div class="controls controls--hidden-mobile">
           <button class="btn primary" id="play" type="button">Пусни</button>
-          <button class="btn icon" id="next" type="button" aria-label="Следваща стъпка">→</button>
           <button class="btn" id="reset" type="button">Нулирай</button>
           <label class="range">
             <span id="step-count">0 / 0</span>
@@ -51,25 +77,9 @@
             <select id="section-select"></select>
           </label>
         </div>
-
-        <article class="step-card" id="step-card">
-          <div class="step-card__meta" id="step-meta">Готово за проследяване</div>
-          <h2>Начално състояние</h2>
-          <p>Изберете стъпка или пуснете анимацията.</p>
-        </article>
-
-        <div class="schematic-shell">
-          <svg id="schematic" viewBox="0 0 1440 760" role="img" aria-label="Схема на избрания раздел"></svg>
-          <div class="zoom-tools">
-            <button class="btn icon" id="zoom-in" type="button" aria-label="Увеличи">+</button>
-            <output id="zoom-label">100%</output>
-            <button class="btn icon" id="zoom-out" type="button" aria-label="Намали">−</button>
-            <button class="btn icon" id="zoom-fit" type="button" aria-label="Побери">□</button>
-          </div>
-        </div>
       </section>
 
-      <aside class="details" aria-label="Описание и елементи" hidden>
+      <aside class="details details-panel" aria-label="Описание и елементи" hidden>
         <div class="details-head">
           <h2 id="details-title">Описание</h2>
           <div class="details-tools" aria-label="Филтър">
