@@ -80,7 +80,8 @@
       font-weight: 700;
     }
 
-    .page-picker select {
+    .page-picker select,
+    .start-button {
       min-height: 38px;
       min-width: 188px;
       border: 1px solid #f5a623;
@@ -90,6 +91,27 @@
       color: #05070d;
       font: inherit;
       font-weight: 900;
+      cursor: pointer;
+      transition: filter 160ms ease, transform 160ms ease;
+    }
+
+    .page-picker select:hover,
+    .start-button:hover { filter: brightness(1.08); }
+
+    .page-picker select:active,
+    .start-button:active { transform: translateY(1px); filter: brightness(0.94); }
+
+    .page-picker select:focus-visible,
+    .start-button:focus-visible { outline: 2px solid #d9e2ef; outline-offset: 2px; }
+
+    .version-badge {
+      padding: 3px 7px;
+      border: 1px solid #46536a;
+      border-radius: 999px;
+      color: #aeb9c9;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
     }
 
     .nav.active {
@@ -148,7 +170,8 @@
         display: none;
       }
 
-      .page-picker select {
+      .page-picker select,
+      .start-button {
         min-width: 0;
         width: 142px;
         min-height: 36px;
@@ -163,7 +186,7 @@
       }
       .badge { width: 30px; height: 30px; font-size: 13px; }
       .brand { font-size: 14px; }
-      .page-picker select { min-height: 32px; }
+      .page-picker select, .start-button { min-height: 32px; }
     }
   </style>
 </head>
@@ -172,12 +195,11 @@
     <div class="top">
       <div class="badge">07</div>
       <div class="brand">Локомотив 07.00</div>
-      <label class="page-picker">
-        <span>Учебна схема</span>
-        <select id="page-select" aria-label="Избор на учебна схема">
-          <option value="start">Пуск на двигателя</option>
-          <option value="excitation">Електрически схеми</option>
-        </select>
+      <span class="version-badge">v1.0</span>
+      <button class="start-button" id="start-button" type="button">Пуск на двигателя</button>
+      <label class="page-picker" id="section-picker">
+        <span>Електрически схеми</span>
+        <select id="section-select" aria-label="Избор на раздел"></select>
       </label>
     </div>
     <div class="frame">
@@ -194,7 +216,6 @@
 
     function showPage(page) {
       if (!pages[page]) return;
-      document.getElementById("page-select").value = page;
       Object.entries(pages).forEach(([key, frame]) => {
         frame.classList.toggle("active", key === page);
       });
@@ -203,9 +224,18 @@
       } catch (_) {}
     }
 
-    document.getElementById("page-select").addEventListener("change", (event) => showPage(event.target.value));
+    document.getElementById("start-button").addEventListener("click", () => showPage("start"));
+    document.getElementById("section-select").addEventListener("change", (event) => {
+      showPage("excitation");
+      pages.excitation.contentWindow?.postMessage({ type: "excitation-select-section", id: event.target.value }, "*");
+    });
 
     window.addEventListener("message", (event) => {
+      if (event.data?.type === "excitation-sections") {
+        const select = document.getElementById("section-select");
+        select.innerHTML = event.data.sections.map((section) => `<option value="${section.id}">${section.title}</option>`).join("");
+        if (event.data.selected) select.value = event.data.selected;
+      }
       if (event.data && event.data.type === "loco-theme") {
         try {
           localStorage.setItem("loco-theme", event.data.theme);
@@ -220,6 +250,11 @@
       const saved = localStorage.getItem("loco-current-page");
       if (saved && pages[saved]) showPage(saved);
     } catch (_) {}
+
+    pages.excitation.addEventListener("load", () => {
+      pages.excitation.contentWindow?.postMessage({ type: "excitation-request-sections" }, "*");
+    });
+    pages.excitation.contentWindow?.postMessage({ type: "excitation-request-sections" }, "*");
   </script>
 </body>
 </html>

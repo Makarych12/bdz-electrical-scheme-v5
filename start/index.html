@@ -1977,12 +1977,29 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (max-width: 768px) and (orientation: portrait) {
+  .panel-schema {
+    gap: var(--sp-1);
+  }
+
   .panel-schema .step-info {
-    flex: 0 1 auto;
+    flex: 0 0 42%;
+    height: 42%;
     min-height: 0;
-    max-height: 36%;
+    max-height: 42%;
     overflow-y: auto;
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
     overscroll-behavior: contain;
+  }
+
+  .panel-schema .step-info::-webkit-scrollbar { display: none; }
+
+  .step-info__desc {
+    display: block;
+    -webkit-line-clamp: unset;
+    white-space: pre-line;
   }
 }
 
@@ -7376,7 +7393,14 @@ function updateStepInfo(step, el) {
     renderLogic(["Зелено: текущо движение", "Оранжево: вече установена верига"]);
   } else {
     if (title) title.textContent = step + ". " + s.title;
-    if (desc) desc.textContent = s.description;
+    const fullDescription = (s.componentIds || [])
+      .map(byId)
+      .filter(Boolean)
+      .map((component) => [component.purpose, component.operatingPrinciple, component.electricalFunction, component.operatingConditions, component.activationConditions, component.notes, component.sourceText].filter(Boolean).join("\n\n"))
+      .filter(Boolean)
+      .join("\n\n");
+    if (desc) desc.textContent = fullDescription || s.description;
+    if (!s.sourcePage && !START_GATES[step]) START_GATES[step] = [];
     renderLogic(START_GATES[step] || ["Източник: описание на схемите, стр. " + s.sourcePage]);
   }
 }

@@ -794,7 +794,12 @@ const state = {
   flowStep: 0,
   flowDuration: 1900,
   viewLocked: false,
+  userZoom: false,
   zoom: 1,
+  autoPanX: 0,
+  autoPanY: 0,
+  userPanX: 0,
+  userPanY: 0,
   panX: 0,
   panY: 0,
   selected: null,
@@ -842,7 +847,8 @@ const el = {
   zoomIn: document.getElementById("zoom-in"),
   zoomOut: document.getElementById("zoom-out"),
   zoomFit: document.getElementById("zoom-fit"),
-  zoomLabel: document.getElementById("zoom-label")
+  zoomLabel: document.getElementById("zoom-label"),
+  stepMap: document.getElementById("step-map")
 };
 
 
@@ -894,7 +900,31 @@ function visibleSections() {
 }
 
 function nodeMap(section) {
-  return Object.fromEntries(section.nodes.map((n) => [n[0], n]));
+  return Object.fromEntries(visualNodes(section).map((n) => [n[0], n]));
+}
+
+const NODE_WIDTH = 190;
+const NODE_HEIGHT = 88;
+
+function visualNodes(section) {
+  const coordinates = [
+    [50, 110], [270, 85], [490, 115], [710, 90], [930, 120], [1150, 95],
+    [1150, 280], [930, 305], [710, 275], [490, 300], [270, 270], [50, 295],
+    [50, 475], [270, 450], [490, 480], [710, 455], [930, 485], [1150, 460],
+    [1150, 655], [930, 680], [710, 650], [490, 675], [270, 645], [50, 670],
+    [50, 850], [270, 825], [490, 855], [710, 830], [930, 860], [1150, 835]
+  ];
+  return section.nodes.map((node, index) => {
+    const row = Math.floor(index / 6);
+    const column = index % 6;
+    const [x, y] = coordinates[index] || [50 + column * 220, 1030 + row * 185];
+    return [...node.slice(0, 3), x, y, node[5]];
+  });
+}
+
+function visualViewBox(section) {
+  const maxY = Math.max(...visualNodes(section).map((node) => node[4] + NODE_HEIGHT));
+  return `0 0 1320 ${Math.max(980, maxY + 70)}`;
 }
 
 function edgeKey(a, b) {
@@ -933,16 +963,21 @@ function isEdgeActive(edge, liveEdges) {
 }
 
 function edgePath(a, b) {
-  const ax = a[3] + 70;
-  const ay = a[4] + 34;
-  const bx = b[3] + 70;
-  const by = b[4] + 34;
+  const ax = a[3] + NODE_WIDTH / 2;
+  const ay = a[4] + NODE_HEIGHT / 2;
+  const bx = b[3] + NODE_WIDTH / 2;
+  const by = b[4] + NODE_HEIGHT / 2;
   const mx = (ax + bx) / 2;
   return `M ${ax} ${ay} L ${mx} ${ay} L ${mx} ${by} L ${bx} ${by}`;
 }
 
 function renderTabs() {
   const sections = visibleSections();
+  const sectionNumber = String(state.sectionIndex + 1).padStart(2, "0");
+  const heading = document.querySelector(".header h1");
+  const logo = document.querySelector(".header .logo");
+  if (logo) logo.textContent = sectionNumber;
+  if (heading) heading.textContent = currentSection().id === "tg-excitation" ? "Възбуждане на тяговия генератор" : currentSection().title;
   el.tabs.innerHTML = sections.map((s, i) =>
     `<button type="button" class="${i === state.sectionIndex ? "active" : ""}" data-section="${i}">${esc(s.title)}</button>`
   ).join("");
@@ -950,6 +985,11 @@ function renderTabs() {
   el.select.innerHTML = sections.map((s, i) =>
     `<option value="${i}" ${i === state.sectionIndex ? "selected" : ""}>${esc(s.title)}</option>`
   ).join("");
+  window.parent?.postMessage({
+    type: "excitation-sections",
+    selected: currentSection().id,
+    sections: sections.map((section) => ({ id: section.id, title: section.title }))
+  }, "*");
 }
 
 function render() {
@@ -958,7 +998,7 @@ function render() {
   const nodes = nodeMap(section);
   const parts = [];
 
-  el.svg.setAttribute("viewBox", section.viewBox || "0 0 1440 760");
+  el.svg.setAttribute("viewBox", visualViewBox(section));
 
   section.edges.forEach((edge) => {
     const a = nodes[edge[0]];
@@ -968,17 +1008,17 @@ function render() {
     const settled = isEdgeActive(edge, latchedEdges) && !live;
     const dim = state.step > 0 && !live && !settled;
     const path = edgePath(a, b);
-    const ax = a[3] + 70;
-    const ay = a[4] + 34;
-    const bx = b[3] + 70;
-    const by = b[4] + 34;
+    const ax = a[3] + NODE_WIDTH / 2;
+    const ay = a[4] + NODE_HEIGHT / 2;
+    const bx = b[3] + NODE_WIDTH / 2;
+    const by = b[4] + NODE_HEIGHT / 2;
     parts.push(`<path class="edge ${live ? "live" : ""} ${settled ? "latched" : ""} ${dim ? "dim" : ""}" d="${path}"></path>`);
     if (edge[2]) {
       parts.push(`<text class="wire-label" x="${(ax + bx) / 2}" y="${(ay + by) / 2 - 8}">${esc(edge[2])}</text>`);
     }
   });
 
-  section.nodes.forEach((node) => {
+  visualNodes(section).forEach((node) => {
     const [id, label, caption, x, y, type] = node;
     const live = active.has(id);
     const settled = latched.has(id) && !live;
@@ -986,10 +1026,10 @@ function render() {
     const color = COLORS[type] || "var(--accent)";
     parts.push(`
       <g class="node ${live ? "live" : ""} ${settled ? "latched" : ""} ${dim ? "dim" : ""} ${state.selected === id ? "selected" : ""}" data-id="${esc(id)}" role="button" tabindex="0" aria-label="${esc(caption)}">
-        <rect x="${x}" y="${y}" width="140" height="68" rx="8"></rect>
-        <rect class="stripe" x="${x}" y="${y}" width="6" height="68" rx="3" style="fill:${color}"></rect>
-        <text x="${x + 70}" y="${y + 29}">${esc(label)}</text>
-        <text class="caption" x="${x + 70}" y="${y + 51}">${esc(caption)}</text>
+        <rect x="${x}" y="${y}" width="${NODE_WIDTH}" height="${NODE_HEIGHT}" rx="8"></rect>
+        <rect class="stripe" x="${x}" y="${y}" width="6" height="${NODE_HEIGHT}" rx="3" style="fill:${color}"></rect>
+        <text x="${x + NODE_WIDTH / 2}" y="${y + 28}">${esc(label)}</text>
+        <text class="caption" x="${x + NODE_WIDTH / 2}" y="${y + 50}">${svgTextLines(caption, x + NODE_WIDTH / 2)}</text>
       </g>
     `);
   });
@@ -1026,9 +1066,46 @@ function updateText() {
   el.stepCard.innerHTML = step
     ? `<h2>${esc(state.step)}. ${esc(step.title)}</h2><p>${esc(step.text)}</p>`
     : `<h2>Начално състояние</h2><p>Изберете стъпка или пуснете анимацията за раздел "${esc(section.title)}".</p>`;
+  if (step) {
+    const details = (step.path || []).map(nodeInfo).filter(Boolean).map(inlineNodeDetails).join("");
+    if (details) el.stepCard.innerHTML = `<h2>${esc(state.step)}. ${esc(step.title)}</h2>${details}`;
+  }
+  renderStepMap(section);
 
   el.detailsTitle.textContent = state.view === "components" ? "Елементи и контакти" : section.title;
   renderDetails();
+}
+
+function renderStepMap(section) {
+  if (!el.stepMap) return;
+  el.stepMap.innerHTML = section.steps.map((step, index) => {
+    const number = index + 1;
+    const status = number < state.step ? "done" : number === state.step ? "current" : "";
+    return `<button class="step-map__item ${status}" type="button" data-step-map="${number}" aria-label="Стъпка ${number}: ${esc(step.title)}" aria-current="${number === state.step ? "step" : "false"}">${number}</button>`;
+  }).join("");
+  el.stepMap.querySelectorAll("[data-step-map]").forEach((button) => {
+    button.addEventListener("click", () => {
+      stop();
+      state.viewLocked = false;
+      setStep(Number(button.dataset.stepMap));
+    });
+  });
+  el.stepMap.querySelector(".current")?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+}
+
+function svgTextLines(text, x) {
+  const lines = [];
+  let line = "";
+  String(text).split(/\s+/).forEach((word) => {
+    if (`${line} ${word}`.trim().length > 25 && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = `${line} ${word}`.trim();
+    }
+  });
+  if (line) lines.push(line);
+  return lines.map((value, index) => `<tspan x="${x}" dy="${index ? 12 : 0}">${esc(value)}</tspan>`).join("");
 }
 
 function typeLabel(type) {
@@ -1191,6 +1268,24 @@ function nodeInfo(id) {
   return { section, node, relatedEdges, relatedIds, relatedSteps, nodes };
 }
 
+function inlineNodeDetails(info) {
+  const [, label, caption] = info.node;
+  const participation = info.relatedSteps
+    .map((item) => `<p class="dsec__text"><strong>${item.index}. ${esc(item.title)}</strong><br>${esc(item.text)}</p>`)
+    .join("");
+  const wires = info.relatedEdges
+    .map((edge) => edge[2])
+    .filter(Boolean)
+    .map((wire) => `<span class="wire-pill">${esc(wire)}</span>`)
+    .join("");
+  const related = info.relatedIds
+    .map((id) => info.nodes[id])
+    .filter(Boolean)
+    .map((node) => `<span class="rel-btn">${esc(node[1])}</span>`)
+    .join("");
+  return `<div class="dsec"><div class="drawer__designation">${esc(label)}</div><p class="dsec__text">${esc(caption)}</p>${participation}${wires ? `<div class="chips-row">${wires}</div>` : ""}${related ? `<div class="chips-row">${related}</div>` : ""}</div>`;
+}
+
 function openDrawer(id) {
   const info = nodeInfo(id);
   if (!info || !el.drawer) return;
@@ -1268,8 +1363,13 @@ function setSection(index) {
   state.sectionIndex = Number(index);
   state.step = 0;
   state.zoom = 1;
+  state.autoPanX = 0;
+  state.autoPanY = 0;
+  state.userPanX = 0;
+  state.userPanY = 0;
   state.panX = 0;
   state.panY = 0;
+  state.userZoom = false;
   state.viewLocked = false;
   state.flowStart = 0;
   state.flowStep = 0;
@@ -1324,11 +1424,11 @@ function updateZoom() {
 }
 
 function clampZoom(value) {
-  return Math.max(0.45, Math.min(4, value));
+  return Math.max(0.45, Math.min(8, value));
 }
 
 function zoomBy(delta) {
-  state.viewLocked = true;
+  state.userZoom = true;
   if (state.cameraRaf) cancelAnimationFrame(state.cameraRaf);
   state.zoom = clampZoom(state.zoom + delta);
   render();
@@ -1340,21 +1440,23 @@ function moveCamera(zoom, panX, panY, duration = 340) {
   if (state.cameraRaf) cancelAnimationFrame(state.cameraRaf);
   const from = {
     zoom: Number.isFinite(state.zoom) ? state.zoom : 1,
-    panX: Number.isFinite(state.panX) ? state.panX : 0,
-    panY: Number.isFinite(state.panY) ? state.panY : 0
+    panX: Number.isFinite(state.autoPanX) ? state.autoPanX : 0,
+    panY: Number.isFinite(state.autoPanY) ? state.autoPanY : 0
   };
   const target = {
     zoom: clampZoom(Number.isFinite(zoom) ? zoom : 1),
-    panX: Number.isFinite(panX) ? panX : 0,
-    panY: Number.isFinite(panY) ? panY : 0
+    panX: (Number.isFinite(panX) ? panX : 0) - state.userPanX,
+    panY: (Number.isFinite(panY) ? panY : 0) - state.userPanY
   };
   const started = performance.now();
   const tick = (now) => {
     const progress = Math.min(1, (now - started) / duration);
     const eased = 1 - Math.pow(1 - progress, 3);
     state.zoom = from.zoom + (target.zoom - from.zoom) * eased;
-    state.panX = from.panX + (target.panX - from.panX) * eased;
-    state.panY = from.panY + (target.panY - from.panY) * eased;
+    state.autoPanX = from.panX + (target.panX - from.panX) * eased;
+    state.autoPanY = from.panY + (target.panY - from.panY) * eased;
+    state.panX = state.autoPanX + state.userPanX;
+    state.panY = state.autoPanY + state.userPanY;
     render();
     if (progress < 1) state.cameraRaf = requestAnimationFrame(tick);
     else state.cameraRaf = null;
@@ -1390,13 +1492,15 @@ function clientToSvgPoint(clientX, clientY) {
 }
 
 function zoomAt(clientX, clientY, nextZoom) {
-  state.viewLocked = true;
+  state.userZoom = true;
   const point = clientToSvgPoint(clientX, clientY);
   const diagramX = (point.x - state.panX) / state.zoom;
   const diagramY = (point.y - state.panY) / state.zoom;
   state.zoom = clampZoom(nextZoom);
   state.panX = point.x - diagramX * state.zoom;
   state.panY = point.y - diagramY * state.zoom;
+  state.userPanX = state.panX - state.autoPanX;
+  state.userPanY = state.panY - state.autoPanY;
   render();
 }
 
@@ -1422,7 +1526,6 @@ function touchCenter(touches) {
 function startTouch(event) {
   if (event.touches.length === 2) {
     event.preventDefault();
-    state.viewLocked = true;
     state.touchMode = "pinch";
     state.dragging = false;
     state.touchStartDistance = touchDistance(event.touches);
@@ -1446,6 +1549,8 @@ function moveTouch(event) {
   state.zoom = nextZoom;
   state.panX = currentPoint.x - diagramX * state.zoom;
   state.panY = currentPoint.y - diagramY * state.zoom;
+  state.userPanX = state.panX - state.autoPanX;
+  state.userPanY = state.panY - state.autoPanY;
   render();
 }
 
@@ -1461,7 +1566,6 @@ function startDrag(event) {
   if (event.button != null && event.button !== 0) return;
   if (event.target.closest(".node")) return;
   event.preventDefault();
-  state.viewLocked = true;
   state.dragging = true;
   state.dragMoved = false;
   state.dragStartX = event.clientX;
@@ -1482,6 +1586,8 @@ function moveDrag(event) {
   const delta = screenDeltaToSvg(event.clientX - state.dragStartX, event.clientY - state.dragStartY);
   state.panX = state.dragPanX + delta.x;
   state.panY = state.dragPanY + delta.y;
+  state.userPanX = state.panX - state.autoPanX;
+  state.userPanY = state.panY - state.autoPanY;
   render();
 }
 
@@ -1507,7 +1613,7 @@ function mobileViewPreset() {
   const portrait = window.innerHeight >= window.innerWidth;
   const section = currentSection();
   const zoom = portrait
-    ? (section.mobileZoom || 1.62)
+    ? Math.max(section.mobileZoom || 0, 4)
     : (section.mobileLandscapeZoom || 1.18);
   return {
     zoom: clampZoom(zoom),
@@ -1537,12 +1643,12 @@ function focusStep() {
   const active = activeBoxes.length ? activeBoxes : boxes;
   const minX = Math.min(...boxes.map((n) => n[3]));
   const minY = Math.min(...boxes.map((n) => n[4]));
-  const maxX = Math.max(...boxes.map((n) => n[3] + 140));
-  const maxY = Math.max(...boxes.map((n) => n[4] + 68));
+  const maxX = Math.max(...boxes.map((n) => n[3] + NODE_WIDTH));
+  const maxY = Math.max(...boxes.map((n) => n[4] + NODE_HEIGHT));
   const activeMinX = Math.min(...active.map((n) => n[3]));
   const activeMinY = Math.min(...active.map((n) => n[4]));
-  const activeMaxX = Math.max(...active.map((n) => n[3] + 140));
-  const activeMaxY = Math.max(...active.map((n) => n[4] + 68));
+  const activeMaxX = Math.max(...active.map((n) => n[3] + NODE_WIDTH));
+  const activeMaxY = Math.max(...active.map((n) => n[4] + NODE_HEIGHT));
   const width = Math.max(1, maxX - minX);
   const height = Math.max(1, maxY - minY);
   const activeWidth = Math.max(1, activeMaxX - activeMinX);
@@ -1552,17 +1658,18 @@ function focusStep() {
   const portrait = window.innerHeight >= window.innerWidth;
   // On a phone the active fragment must fill the viewport.  A lower limit
   // avoids the "whole scheme, tiny labels" view for long horizontal circuits.
-  const minScale = Math.max(section.mobileFocusMin || 0, portrait ? 1.85 : 1.05);
-  const maxScale = Math.max(section.mobileFocusMax || 0, portrait ? 3.1 : 1.8);
+  const minScale = Math.max(section.mobileFocusMin || 0, portrait ? 4 : 1.05);
+  const maxScale = Math.max(section.mobileFocusMax || 0, portrait ? 6.5 : 1.8);
   const fitScale = Math.min(
     (svgRect.width || 1) / (activeWidth + 120),
     (svgRect.height || 1) / (activeHeight + 160)
   );
   const scale = Math.max(minScale, Math.min(maxScale, Number.isFinite(fitScale) ? fitScale : minScale));
+  const cameraScale = state.userZoom ? state.zoom : scale;
   moveCamera(
-    scale,
-    (viewBox.width / 2) - (minX + width / 2) * scale,
-    (viewBox.height * (portrait ? 0.46 : 0.5)) - (minY + height / 2) * scale,
+    cameraScale,
+    (viewBox.width / 2) - (minX + width / 2) * cameraScale,
+    (viewBox.height * (portrait ? 0.46 : 0.5)) - (minY + height / 2) * cameraScale,
     state.playing ? 900 : 420
   );
 }
@@ -1596,12 +1703,22 @@ window.addEventListener("storage", (event) => {
   }
 });
 window.addEventListener("message", (event) => {
+  if (event.data?.type === "excitation-request-sections") {
+    renderTabs();
+    return;
+  }
+  if (event.data?.type === "excitation-select-section") {
+    const index = visibleSections().findIndex((section) => section.id === event.data.id);
+    if (index >= 0) setSection(index);
+    return;
+  }
   if (event.data?.type === "loco-theme") {
     syncThemeFromStorage(event.data.theme);
   }
 });
 window.addEventListener("focus", () => syncThemeFromStorage());
 el.select.addEventListener("change", () => setSection(el.select.value));
+el.select.closest(".select-wrap")?.remove();
 el.range.addEventListener("input", () => setStep(el.range.value));
 el.previous?.addEventListener("click", () => {
   stop();
@@ -1634,8 +1751,13 @@ document.addEventListener("keydown", (event) => {
 el.zoomIn.addEventListener("click", () => zoomBy(0.1));
 el.zoomOut.addEventListener("click", () => zoomBy(-0.1));
 el.zoomFit.addEventListener("click", () => {
+  state.userZoom = false;
   state.viewLocked = false;
   state.zoom = 1;
+  state.autoPanX = 0;
+  state.autoPanY = 0;
+  state.userPanX = 0;
+  state.userPanY = 0;
   state.panX = 0;
   state.panY = 0;
   if (!fitMobile(true)) render();
