@@ -28,6 +28,20 @@
       </div>
     </header>
 
+    <nav class="desktop-toolbar desktop-only" aria-label="Филтри и инструменти">
+      <div class="desktop-circuit-filters" aria-label="Филтър по верига">
+        <button class="active" type="button" data-desktop-filter="all">Всички</button>
+        <button type="button" data-desktop-filter="power"><i class="power"></i>Силова верига</button>
+        <button type="button" data-desktop-filter="control"><i class="control"></i>Управляваща верига</button>
+        <button type="button" data-desktop-filter="protection"><i class="protection"></i>Защитна верига</button>
+      </div>
+      <div class="desktop-toolbar-actions">
+        <button type="button" id="desktop-theme-toggle" aria-label="Превключи тема">☾</button>
+        <button type="button" id="desktop-fullscreen" aria-label="Пълен екран">↗</button>
+        <button type="button" aria-label="Клавишни комбинации">⌨</button>
+      </div>
+    </nav>
+
     <nav class="scheme-tabs" id="section-tabs" aria-label="Раздели"></nav>
     <nav class="view-tabs" id="view-tabs" aria-label="Меню">
       <button class="active" type="button" data-view="scheme">Схема</button>
@@ -50,6 +64,7 @@
             <span>Раздел</span>
             <select id="section-select"></select>
           </label>
+          <button class="btn primary desktop-secondary-play desktop-only" id="desktop-play-secondary" type="button">Пусни</button>
         </div>
 
         <div class="step-map" id="step-map" aria-label="Карта на стъпките"></div>
@@ -60,14 +75,29 @@
           <p>Изберете стъпка или пуснете анимацията.</p>
         </article>
 
+        <div class="desktop-state-legend desktop-only" aria-hidden="true">
+          <span>Зелено: текущо движение</span>
+          <span>Оранжево: вече установена верига</span>
+        </div>
+
         <div class="schematic-shell">
           <svg id="schematic" viewBox="0 0 1440 760" role="img" aria-label="Схема на избрания раздел"></svg>
+          <div class="desktop-minimap desktop-only" aria-hidden="true">
+            <svg viewBox="0 0 1200 760"><use href="#schematic"></use></svg>
+          </div>
           <div class="zoom-tools">
             <button class="btn icon" id="zoom-in" type="button" aria-label="Увеличи">+</button>
             <output id="zoom-label">100%</output>
             <button class="btn icon" id="zoom-out" type="button" aria-label="Намали">−</button>
             <button class="btn icon" id="zoom-fit" type="button" aria-label="Побери">□</button>
           </div>
+        </div>
+
+        <div class="desktop-legend desktop-only" aria-label="Легенда">
+          <span><i class="power"></i>Силова верига</span>
+          <span><i class="control"></i>Управляваща верига</span>
+          <span><i class="protection"></i>Защитна верига</span>
+          <span><i class="live"></i>Активен ток</span>
         </div>
       </section>
 

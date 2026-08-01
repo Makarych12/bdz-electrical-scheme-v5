@@ -781,6 +781,21 @@ const COLORS = {
   terminal: "var(--line)"
 };
 
+const POWER_CIRCUIT_TYPES = new Set([
+  "machine", "coil", "rectifier", "bus", "transformer",
+  "thyristor", "diode", "resistor", "terminal", "minus"
+]);
+
+const PROTECTION_CIRCUIT_TYPES = new Set(["protection", "sensor", "danger"]);
+
+function nodeCircuit(section, node) {
+  if (section.id === "protections" || section.id === "safety") return "protection";
+  const type = node?.[5] || "";
+  if (PROTECTION_CIRCUIT_TYPES.has(type)) return "protection";
+  if (POWER_CIRCUIT_TYPES.has(type)) return "power";
+  return "control";
+}
+
 const state = {
   sectionIndex: 0,
   view: "scheme",
@@ -815,6 +830,7 @@ const state = {
   touchStartPanX: 0,
   touchStartPanY: 0,
   touchStartCenter: null,
+  circuit: "all",
   detailsQuery: "",
   detailsFilter: "all"
 };
@@ -906,7 +922,72 @@ function nodeMap(section) {
 const NODE_WIDTH = 190;
 const NODE_HEIGHT = 88;
 
+const DESKTOP_NODE_COORDINATES = {
+  "tg-excitation": {
+    A3: [40, 60], RU5: [260, 60], P1P6: [480, 60], RZ: [700, 60], PM2: [920, 60],
+    BD: [920, 230], BBU: [700, 230], BB: [40, 250], KB: [260, 250], M15: [480, 250],
+    "AУ": [40, 440], UT: [260, 420], REV: [480, 440], KM: [700, 420], V: [920, 420],
+    RV3: [920, 590], TM: [700, 590], RU11: [260, 620]
+  },
+  transmission: {
+    SV: [40, 60], MTIU: [260, 60], BRUSH: [480, 60], ROTOR: [700, 60], TG: [920, 60],
+    STAR1: [920, 230], SHIFT: [700, 230], STAR2: [480, 230], VU2: [260, 230], VU1: [40, 230],
+    PLUS: [40, 420], TD: [260, 420], MINUS: [480, 420], PULSE: [700, 420], COMM: [920, 420]
+  },
+  "excitation-system": {
+    DIESEL: [40, 60], CTRL: [260, 60], SPEED: [480, 60], TG: [700, 60], UG: [920, 60],
+    POWER: [920, 230], IG: [700, 230], FORCE: [480, 230], CHAR: [260, 230], TD: [40, 230],
+    SAR: [40, 420], POWER_CIRCUIT: [260, 420]
+  },
+  "power-excitation": {
+    SV: [40, 60], C1C2: [260, 60], UVV: [480, 60], TIR: [700, 60], BUV: [920, 60],
+    DIO: [920, 230], TG: [700, 230], TK: [480, 230], VK: [260, 230]
+  },
+  sar: {
+    SZ: [40, 60], PN: [260, 60], MU: [480, 60], RC: [700, 60], BG1: [920, 60],
+    UVV: [920, 230], BG2: [700, 230], B3B: [40, 230], ID: [260, 230],
+    TPN: [260, 420], TPT: [480, 420]
+  },
+  selective: {
+    RC2: [40, 60], RC1: [260, 60], ID: [480, 60], SEL: [700, 60], CH1: [920, 60],
+    BUV: [920, 230], CH3: [700, 230], CH2: [480, 230]
+  },
+  "positions-emergency": {
+    CTRL: [40, 60], B3B: [260, 60], ID: [480, 60],
+    AP: [40, 230], KAB: [260, 230], SAB: [480, 230], SV: [700, 230]
+  },
+  "field-weakening": {
+    TG: [40, 60], TD: [260, 60], SPEED: [480, 60], RP1: [700, 60], VSH1: [920, 60],
+    S1: [920, 230], S2: [700, 230], VSH2: [480, 230], RP2: [260, 230]
+  },
+  auxiliaries: {
+    TG: [40, 60], COMP: [260, 60], FAN1: [480, 60], FAN2: [700, 60], FAN3: [920, 60],
+    COOL: [920, 230], THERM: [700, 230], WATER: [480, 230], LUBE: [260, 230]
+  },
+  protections: {
+    DIESEL: [480, 40],
+    OIL: [40, 210], TEMP: [260, 210], LEVEL: [480, 210], CRANK: [700, 210], AIR: [920, 210],
+    STOP: [480, 400], LAMP: [260, 570], IDLE: [700, 570]
+  },
+  safety: {
+    A8: [40, 60], FIRE: [260, 60], R2: [480, 60], ALARM: [700, 60],
+    A11: [40, 260], RKB: [260, 260], CONFIRM: [480, 260], EPK: [260, 460], BRAKE: [480, 460]
+  }
+};
+
+function isDesktopLayoutViewport() {
+  return window.matchMedia("(min-width: 701px) and (pointer: fine), (min-width: 701px) and (min-height: 600px)").matches;
+}
+
 function visualNodes(section) {
+  const desktopCoordinates = isDesktopLayoutViewport() ? DESKTOP_NODE_COORDINATES[section.id] : null;
+  if (desktopCoordinates) {
+    return section.nodes.map((node) => {
+      const [x, y] = desktopCoordinates[node[0]] || [node[3], node[4]];
+      return [...node.slice(0, 3), x, y, node[5]];
+    });
+  }
+
   const coordinates = [
     [50, 110], [270, 85], [490, 115], [710, 90], [930, 120], [1150, 95],
     [1150, 280], [930, 305], [710, 275], [490, 300], [270, 270], [50, 295],
@@ -923,6 +1004,7 @@ function visualNodes(section) {
 }
 
 function visualViewBox(section) {
+  if (isDesktopLayoutViewport()) return "0 0 1200 760";
   const maxY = Math.max(...visualNodes(section).map((node) => node[4] + NODE_HEIGHT));
   return `0 0 1320 ${Math.max(980, maxY + 70)}`;
 }
@@ -997,6 +1079,7 @@ function render() {
   const { active, latched, liveEdges, latchedEdges } = activeActivity(section);
   const nodes = nodeMap(section);
   const parts = [];
+  const circuitFilter = isDesktopLayoutViewport() ? state.circuit : "all";
 
   el.svg.setAttribute("viewBox", visualViewBox(section));
 
@@ -1006,14 +1089,17 @@ function render() {
     if (!a || !b) return;
     const live = isEdgeActive(edge, liveEdges);
     const settled = isEdgeActive(edge, latchedEdges) && !live;
-    const dim = state.step > 0 && !live && !settled;
+    const matchesCircuit = circuitFilter === "all"
+      || nodeCircuit(section, a) === circuitFilter
+      || nodeCircuit(section, b) === circuitFilter;
+    const dim = (state.step > 0 && !live && !settled) || !matchesCircuit;
     const path = edgePath(a, b);
     const ax = a[3] + NODE_WIDTH / 2;
     const ay = a[4] + NODE_HEIGHT / 2;
     const bx = b[3] + NODE_WIDTH / 2;
     const by = b[4] + NODE_HEIGHT / 2;
     parts.push(`<path class="edge ${live ? "live" : ""} ${settled ? "latched" : ""} ${dim ? "dim" : ""}" d="${path}"></path>`);
-    if (edge[2]) {
+    if (edge[2] && matchesCircuit) {
       parts.push(`<text class="wire-label" x="${(ax + bx) / 2}" y="${(ay + by) / 2 - 8}">${esc(edge[2])}</text>`);
     }
   });
@@ -1022,7 +1108,8 @@ function render() {
     const [id, label, caption, x, y, type] = node;
     const live = active.has(id);
     const settled = latched.has(id) && !live;
-    const dim = state.step > 0 && !live && !settled;
+    const matchesCircuit = circuitFilter === "all" || nodeCircuit(section, node) === circuitFilter;
+    const dim = (state.step > 0 && !live && !settled) || !matchesCircuit;
     const color = COLORS[type] || "var(--accent)";
     parts.push(`
       <g class="node ${live ? "live" : ""} ${settled ? "latched" : ""} ${dim ? "dim" : ""} ${state.selected === id ? "selected" : ""}" data-id="${esc(id)}" role="button" tabindex="0" aria-label="${esc(caption)}">
@@ -1376,7 +1463,7 @@ function setSection(index) {
   renderTabs();
   updateText();
   render();
-  fitMobile(true);
+  if (!focusDesktopInitial(true)) fitMobile(true);
 }
 
 function setStep(step) {
@@ -1630,8 +1717,34 @@ function fitMobile(force = false) {
   return true;
 }
 
+function focusDesktopInitial(force = false) {
+  if (!isDesktopLayoutViewport()) return false;
+  if (state.viewLocked && !force) return false;
+  const section = currentSection();
+  const nodes = nodeMap(section);
+  const ids = [...new Set([
+    ...(section.steps[0]?.path || []),
+    ...(section.steps[1]?.path || [])
+  ])].slice(0, 4);
+  const boxes = ids.map((id) => nodes[id]).filter(Boolean);
+  if (!boxes.length) return false;
+  const minX = Math.min(...boxes.map((node) => node[3]));
+  const minY = Math.min(...boxes.map((node) => node[4]));
+  const maxX = Math.max(...boxes.map((node) => node[3] + NODE_WIDTH));
+  const maxY = Math.max(...boxes.map((node) => node[4] + NODE_HEIGHT));
+  const viewBox = viewBoxSize();
+  const zoom = 1.1;
+  moveCamera(
+    zoom,
+    (viewBox.width / 2) - (minX + (maxX - minX) / 2) * zoom,
+    (viewBox.height / 2) - (minY + (maxY - minY) / 2) * zoom,
+    force ? 0 : 180
+  );
+  return true;
+}
+
 function focusStep() {
-  if (!isMobileSchemeViewport() || state.step === 0) return;
+  if (state.step === 0) return;
   const section = currentSection();
   const step = section.steps[state.step - 1];
   const nextStep = state.playing ? section.steps[state.step] : null;
@@ -1655,6 +1768,21 @@ function focusStep() {
   const activeHeight = Math.max(1, activeMaxY - activeMinY);
   const svgRect = el.svg.getBoundingClientRect();
   const viewBox = viewBoxSize();
+  if (isDesktopLayoutViewport()) {
+    const fitScale = Math.min(
+      (svgRect.width || 1) / (width + 180),
+      (svgRect.height || 1) / (height + 160)
+    );
+    const scale = Math.max(0.45, Math.min(1.1, Number.isFinite(fitScale) ? fitScale : 1.1));
+    const cameraScale = state.userZoom ? state.zoom : scale;
+    moveCamera(
+      cameraScale,
+      (viewBox.width / 2) - (minX + width / 2) * cameraScale,
+      (viewBox.height / 2) - (minY + height / 2) * cameraScale,
+      180
+    );
+    return;
+  }
   const portrait = window.innerHeight >= window.innerWidth;
   // On a phone the active fragment must fill the viewport.  A lower limit
   // avoids the "whole scheme, tiny labels" view for long horizontal circuits.
@@ -1765,7 +1893,9 @@ el.zoomFit.addEventListener("click", () => {
 
 window.addEventListener("resize", () => {
   if (state.step === 0) {
-    [0, 160, 380].forEach((delay) => setTimeout(() => fitMobile(), delay));
+    [0, 160, 380].forEach((delay) => setTimeout(() => {
+      if (!focusDesktopInitial()) fitMobile();
+    }, delay));
   }
 });
 
@@ -1776,7 +1906,7 @@ window.addEventListener("orientationchange", () => {
   [0, 180, 420].forEach((delay) => {
     setTimeout(() => {
       if (state.step > 0) focusStep();
-      else fitMobile(true);
+      else if (!focusDesktopInitial(true)) fitMobile(true);
     }, delay);
   });
 });
@@ -1786,4 +1916,33 @@ applyTheme();
 setView("scheme");
 updateText();
 render();
-fitMobile();
+if (!focusDesktopInitial()) fitMobile();
+
+const desktopSecondaryPlay = document.getElementById("desktop-play-secondary");
+desktopSecondaryPlay?.addEventListener("click", () => el.play.click());
+if (desktopSecondaryPlay && el.play) {
+  new MutationObserver(() => {
+    desktopSecondaryPlay.textContent = el.play.textContent;
+  }).observe(el.play, { childList: true, characterData: true, subtree: true });
+}
+
+document.querySelectorAll("[data-desktop-filter]").forEach((button) => {
+  button.addEventListener("click", () => {
+    state.circuit = button.dataset.desktopFilter || "all";
+    document.querySelectorAll("[data-desktop-filter]").forEach((item) => item.classList.remove("active"));
+    button.classList.add("active");
+    render();
+  });
+});
+
+document.getElementById("desktop-theme-toggle")?.addEventListener("click", () => {
+  state.theme = state.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("loco-theme", state.theme);
+  applyTheme();
+  window.parent?.postMessage({ type: "loco-theme", theme: state.theme }, "*");
+});
+
+document.getElementById("desktop-fullscreen")?.addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.();
+});

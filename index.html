@@ -137,6 +137,49 @@
       display: block;
     }
 
+    @media (min-width: 761px) {
+      .start-button {
+        min-width: 0;
+        padding-inline: 14px;
+      }
+
+      .page-picker select {
+        width: 204px;
+        min-width: 0;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .top {
+        min-height: 54px;
+        padding: 7px 16px;
+        gap: 10px;
+      }
+
+      .start-button {
+        min-height: 38px;
+        padding: 0 16px;
+        font-size: 0;
+      }
+
+      .start-button::after {
+        content: "Стартиране на двигателя";
+        font-size: 14px;
+      }
+
+      .page-picker span { display: none; }
+
+      .page-picker select {
+        width: 164px;
+        min-height: 38px;
+        border-color: #f5a623;
+        background: #10151f;
+        color: #eef2f8;
+        font-size: 13px;
+        font-weight: 700;
+      }
+    }
+
     @media (max-width: 760px) {
       .top {
         min-height: 56px;
@@ -219,6 +262,7 @@
       Object.entries(pages).forEach(([key, frame]) => {
         frame.classList.toggle("active", key === page);
       });
+      if (page === "start") document.getElementById("section-select").value = "";
       try {
         localStorage.setItem("loco-current-page", page);
       } catch (_) {}
@@ -226,6 +270,7 @@
 
     document.getElementById("start-button").addEventListener("click", () => showPage("start"));
     document.getElementById("section-select").addEventListener("change", (event) => {
+      if (!event.target.value) return;
       showPage("excitation");
       pages.excitation.contentWindow?.postMessage({ type: "excitation-select-section", id: event.target.value }, "*");
     });
@@ -233,8 +278,13 @@
     window.addEventListener("message", (event) => {
       if (event.data?.type === "excitation-sections") {
         const select = document.getElementById("section-select");
-        select.innerHTML = event.data.sections.map((section) => `<option value="${section.id}">${section.title}</option>`).join("");
-        if (event.data.selected) select.value = event.data.selected;
+        const naturalTitles = {
+          "tg-excitation": "Възбуждане на тяговия генератор",
+          "positions-emergency": "Позиции и аварийни режими"
+        };
+        const placeholder = window.matchMedia("(min-width: 1024px)").matches ? "Избор на схема" : "Изберете схема…";
+        select.innerHTML = `<option value="">${placeholder}</option>${event.data.sections.map((section) => `<option value="${section.id}">${naturalTitles[section.id] || section.title}</option>`).join("")}`;
+        select.value = pages.excitation.classList.contains("active") && event.data.selected ? event.data.selected : "";
       }
       if (event.data && event.data.type === "loco-theme") {
         try {
